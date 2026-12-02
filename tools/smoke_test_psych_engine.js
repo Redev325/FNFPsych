@@ -27,6 +27,7 @@ const { chromium } = require("playwright");
       assets: window.__PSYCH_ASSET_COUNT,
       requests: window.__PSYCH_ASSET_REQUESTS.length,
       missing: window.__PSYCH_MISSING_ASSETS.slice(0, 30),
+      requestSamples: window.__PSYCH_ASSET_REQUESTS.slice(0, 20),
       canvas: !!document.querySelector("#openfl-content canvas")
     }));
     console.log("INITIAL_RUNTIME " + JSON.stringify(initial));

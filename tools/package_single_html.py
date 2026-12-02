@@ -24,6 +24,7 @@ BOOTSTRAP = r"""
   var baseDir = decodeURIComponent(location.pathname.replace(/[^/]*$/, ""));
   var nativeOpen = XMLHttpRequest.prototype.open;
   var nativeSend = XMLHttpRequest.prototype.send;
+  var nativeSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
   var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
 
   function decoded(s) { try { return decodeURIComponent(s); } catch (_) { return s; } }
@@ -108,6 +109,7 @@ BOOTSTRAP = r"""
       record("xhr", url);
       this.__psychAsync = arguments.length < 3 || arguments[2] !== false;
       this.__psychState = 1;
+      this.__psychHeaders = {};
       var self = this;
       Object.defineProperties(this, {
         readyState: { configurable: true, get: function () { return self.__psychState; } },
@@ -120,6 +122,13 @@ BOOTSTRAP = r"""
       return;
     }
     return nativeOpen.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+    if (this.__psychEntry) {
+      this.__psychHeaders[String(name).toLowerCase()] = String(value);
+      return;
+    }
+    return nativeSetRequestHeader.apply(this, arguments);
   };
   XMLHttpRequest.prototype.send = function () {
     var entry = this.__psychEntry;
