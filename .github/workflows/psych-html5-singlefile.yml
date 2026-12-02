@@ -55,7 +55,7 @@ jobs:
           index = root / "index.html"
           print("=== INDEX HTML ===")
           print(index.read_text(errors="replace")[:9000])
-          manifests = list((root / "assets" / "manifest").glob("*.json"))
+          manifests = list((root / "manifest").glob("*.json"))
           print("=== MANIFESTS ===")
           for manifest_path in manifests:
               raw = manifest_path.read_text(errors="replace")
@@ -81,10 +81,13 @@ jobs:
               print("LARGEST", p.relative_to(root), p.stat().st_size)
           PY
 
-      - name: Upload browser build for runtime testing
+      - name: Upload browser runtime metadata
         uses: actions/upload-artifact@v4
         with:
-          name: psych-engine-html5-test
-          path: export/release/html5/bin/
+          name: psych-engine-html5-metadata
+          path: |
+            export/release/html5/bin/index.html
+            export/release/html5/bin/PsychEngine.js
+            export/release/html5/bin/manifest/default.json
           if-no-files-found: error
           retention-days: 7
