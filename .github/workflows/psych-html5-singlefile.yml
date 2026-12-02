@@ -1,4 +1,4 @@
-name: Psych Engine HTML5 single-file test
+name: Psych Engine standalone offline HTML
 
 on:
   push:
@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: psych-html5-${{ github.ref }}
+  group: psych-html5-singlefile
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  build-html5:
+  build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -40,54 +40,42 @@ jobs:
       - name: Configure macro setup
         run: echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> "$HOME/settings.cocoa"
 
-      - name: Build browser version
+      - name: Build Psych Engine for browsers
         run: haxelib run lime build Project.xml html5 -release -D officialBuild
 
-      - name: Inspect browser build
+      - name: Verify HTML5 build output
         run: |
-          test -f export/release/html5/bin/index.html
-          find export/release/html5/bin -maxdepth 2 -type f | sort | head -200
+          test -s export/release/html5/bin/index.html
+          test -s export/release/html5/bin/PsychEngine.js
+          test -s export/release/html5/bin/manifest/default.json
           du -sh export/release/html5/bin
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          root = Path("export/release/html5/bin")
-          index = root / "index.html"
-          print("=== INDEX HTML ===")
-          print(index.read_text(errors="replace")[:9000])
-          manifests = list((root / "manifest").glob("*.json"))
-          print("=== MANIFESTS ===")
-          for manifest_path in manifests:
-              raw = manifest_path.read_text(errors="replace")
-              print(f"MANIFEST {manifest_path.relative_to(root)} bytes={len(raw)}")
-              try:
-                  obj = json.loads(raw)
-                  print("ROOT TYPE", type(obj).__name__)
-                  if isinstance(obj, dict):
-                      print("ROOT KEYS", list(obj.keys())[:40])
-                      for key, value in obj.items():
-                          if isinstance(value, list):
-                              print("ARRAY", key, "count", len(value), "sample", value[:2])
-                          elif isinstance(value, dict):
-                              print("OBJECT", key, "keys", list(value.keys())[:20])
-                  else:
-                      print("SAMPLE", obj[:2] if isinstance(obj, list) else str(obj)[:2000])
-              except Exception as exc:
-                  print("MANIFEST JSON ERROR", exc, raw[:1500])
-          print("=== FILE INVENTORY ===")
-          files = [p for p in root.rglob("*") if p.is_file()]
-          print("FILES", len(files), "TOTAL_BYTES", sum(p.stat().st_size for p in files))
-          for p in sorted(files, key=lambda p: p.stat().st_size, reverse=True)[:25]:
-              print("LARGEST", p.relative_to(root), p.stat().st_size)
-          PY
 
-      - name: Upload browser runtime metadata
+      - name: Package the complete engine into one HTML file
+        run: |
+          python3 tools/package_single_html.py export/release/html5/bin "Psych Engine.html"
+          du -h "Psych Engine.html"
+
+      - name: Install Chromium smoke-test runtime
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Test offline gameplay from the standalone HTML
+        run: node tools/smoke_test_psych_engine.js "Psych Engine.html"
+
+      - name: Upload playable standalone HTML
         uses: actions/upload-artifact@v4
         with:
-          name: psych-engine-html5-metadata
-          path: |
-            export/release/html5/bin/index.html
-            export/release/html5/bin/PsychEngine.js
-            export/release/html5/bin/manifest/default.json
+          name: psych-engine-standalone-html
+          path: Psych Engine.html
           if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload smoke-test screenshot
+        if: always() && hashFiles('psych-engine-smoke-test.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: psych-engine-smoke-test
+          path: psych-engine-smoke-test.png
           retention-days: 7
