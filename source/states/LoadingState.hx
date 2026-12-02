@@ -20,7 +20,6 @@ import backend.Song;
 import backend.StageData;
 import objects.Character;
 
-import sys.thread.Mutex;
 
 import objects.Note;
 import objects.NoteSplash;
@@ -609,7 +608,7 @@ class LoadingState extends MusicBeatState
 			if (!stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1)
 			{
 				threadsMax++;
-				threadPool.run(() -> {
+				runLoadingTask(() -> {
 					try { preloadCharacter(gfVersion); } catch (e:Dynamic) {}
 					completedThread();
 				});
@@ -713,7 +712,7 @@ class LoadingState extends MusicBeatState
 		#if debug
 		var threadSchedule = Sys.time();
 		#end
-		threadPool.run(() -> {
+		runLoadingTask(() -> {
 			#if debug
 			var threadStart = Sys.time();
 			trace('$traceData took ${threadStart - threadSchedule}s to start preloading');
