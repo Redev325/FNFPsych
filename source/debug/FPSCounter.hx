@@ -74,7 +74,8 @@ class FPSCounter extends TextField
 		#if cpp
 		return cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_USAGE);
 		#else
-		return openfl.system.System.totalMemoryNumber;
+		// Browser memory totals are not exposed by this OpenFL version.
+		return 0;
 		#end
 	}
 }
