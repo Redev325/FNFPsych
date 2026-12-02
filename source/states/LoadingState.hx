@@ -1,7 +1,10 @@
 package states;
 
 import lime.app.Future;
+#if sys
 import sys.thread.FixedThreadPool;
+import sys.thread.Mutex;
+#end
 import haxe.Json;
 import lime.utils.Assets;
 import openfl.display.BitmapData;
@@ -17,7 +20,6 @@ import backend.Song;
 import backend.StageData;
 import objects.Character;
 
-import sys.thread.Thread;
 import sys.thread.Mutex;
 
 import objects.Note;
@@ -43,8 +45,10 @@ class LoadingState extends MusicBeatState
 
 	static var originalBitmapKeys:Map<String, String> = [];
 	static var requestedBitmaps:Map<String, BitmapData> = [];
+	#if sys
 	static var mutex:Mutex;
 	static var threadPool:FixedThreadPool = null;
+	#end
 
 	function new(target:FlxState, stopMusic:Bool)
 	{
@@ -336,9 +340,11 @@ class LoadingState extends MusicBeatState
 		isIntrusive = false;
 
 		FlxTransitionableState.skipNextTransIn = true;
+		#if sys
 		if (threadPool != null) threadPool.shutdown(); // kill all workers safely
 		threadPool = null;
 		mutex = null;
+		#end
 	}
 
 	public static function checkLoaded():Bool
@@ -372,6 +378,10 @@ class LoadingState extends MusicBeatState
 		#if !SHOW_LOADING_SCREEN
 		intrusive = false;
 		#end
+		#if html5
+		// Never block the browser event loop while waiting for assets.
+		intrusive = true;
+		#end
 
 		LoadingState.isIntrusive = intrusive;
 		_startPool();
@@ -390,7 +400,11 @@ class LoadingState extends MusicBeatState
 				_loaded();
 				break;
 			}
+			#if sys
 			else Sys.sleep(0.001);
+			#else
+			else break;
+			#end
 		}
 		return target;
 	}
@@ -410,13 +424,24 @@ class LoadingState extends MusicBeatState
 	static var dontPreloadDefaultVoices:Bool = false;
 	static function _startPool()
 	{
-		#if MULTITHREADED_LOADING
-		// Due to the Main thread and Discord thread, we decrease it by 2.
-		var threadCount:Int = Std.int(Math.max(1, getCPUThreadsCount() - #if DISCORD_ALLOWED 2 #else 1 #end));
-		#else
-		var threadCount:Int = 1;
-		#end
+		#if sys
+			#if (MULTITHREADED_LOADING && cpp)
+			// Keep the desktop worker pool; browser builds use the main event loop.
+			var threadCount:Int = Std.int(Math.max(1, getCPUThreadsCount() - #if DISCORD_ALLOWED 2 #else 1 #end));
+			#else
+			var threadCount:Int = 1;
+			#end
 		threadPool = new FixedThreadPool(threadCount);
+		#end
+	}
+
+	static function runLoadingTask(task:Void->Void):Void
+	{
+		#if sys
+		threadPool.run(task);
+		#else
+		task();
+		#end
 	}
 
 	public static function prepareToSong()
@@ -576,7 +601,7 @@ class LoadingState extends MusicBeatState
 			if (player2 != player1)
 			{
 				threadsMax++;
-				threadPool.run(() -> {
+				runLoadingTask(() -> {
 					try { preloadCharacter(player2, prefixVocals); } catch (e:Dynamic) {}
 					completedThread();
 				});
@@ -620,6 +645,7 @@ class LoadingState extends MusicBeatState
 		for (folder in arr.copy())
 		{
 			var nam:String = folder.trim();
+			#if MODS_ALLOWED
 			if(nam.endsWith('/'))
 			{
 				for (subfolder in Mods.directoriesWithFile(Paths.getSharedPath(), '$prefix/$nam'))
@@ -636,6 +662,7 @@ class LoadingState extends MusicBeatState
 
 				//trace('Folder detected! ' + folder);
 			}
+			#end
 		}
 
 		var i:Int = 0;
@@ -659,7 +686,9 @@ class LoadingState extends MusicBeatState
 
 	public static function startThreads()
 	{
+		#if sys
 		mutex = new Mutex();
+		#end
 		loadMax = imagesToPrepare.length + soundsToPrepare.length + musicToPrepare.length + songsToPrepare.length;
 		loaded = 0;
 
@@ -776,9 +805,13 @@ class LoadingState extends MusicBeatState
 			if (#if sys FileSystem.exists(file) || #end OpenFlAssets.exists(file, SOUND))
 			{
 				var sound:Sound = #if sys Sound.fromFile(file) #else OpenFlAssets.getSound(file, false) #end;
+				#if sys
 				mutex.acquire();
+				#end
 				Paths.currentTrackedSounds.set(file, sound);
+				#if sys
 				mutex.release();
+				#end
 			}
 			else if (beepOnNull)
 			{
@@ -787,9 +820,13 @@ class LoadingState extends MusicBeatState
 				return FlxAssets.getSound('flixel/sounds/beep');
 			}
 		}
+		#if sys
 		mutex.acquire();
+		#end
 		Paths.localTrackedAssets.push(file);
+		#if sys
 		mutex.release();
+		#end
 
 		return Paths.currentTrackedSounds.get(file);
 	}
@@ -813,10 +850,16 @@ class LoadingState extends MusicBeatState
 					var bitmap:BitmapData = OpenFlAssets.getBitmapData(file, false);
 					#end
 
+					#if sys
+
 					mutex.acquire();
+
+					#end
 					requestedBitmaps.set(file, bitmap);
 					originalBitmapKeys.set(file, requestKey);
+					#if sys
 					mutex.release();
+					#end
 					return bitmap;
 				}
 				else trace('no such image $key exists');
