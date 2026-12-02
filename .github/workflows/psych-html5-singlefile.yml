@@ -1,0 +1,54 @@
+name: Psych Engine HTML5 single-file test
+
+on:
+  push:
+    branches:
+      - psych-html5-singlefile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-html5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Haxe
+        uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.4
+
+      - name: Set up Haxelib
+        run: |
+          mkdir -p "$HOME/haxelib"
+          haxelib setup "$HOME/haxelib"
+          haxelib install hxcpp --quiet
+
+      - name: Install Psych Engine dependencies
+        run: |
+          chmod +x ./setup/unix.sh
+          sh ./setup/unix.sh
+
+      - name: Configure macro setup
+        run: echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> "$HOME/settings.cocoa"
+
+      - name: Build browser version
+        run: haxelib run lime build Project.xml html5 -release -D officialBuild
+
+      - name: Inspect browser build
+        run: |
+          test -f export/release/html5/bin/index.html
+          find export/release/html5/bin -maxdepth 2 -type f | sort | head -200
+          du -sh export/release/html5/bin
+
+      - name: Upload browser build for runtime testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: psych-engine-html5-test
+          path: export/release/html5/bin/
+          if-no-files-found: error
+          retention-days: 7
