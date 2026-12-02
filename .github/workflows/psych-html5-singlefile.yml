@@ -6,6 +6,10 @@ on:
       - psych-html5-singlefile
   workflow_dispatch:
 
+concurrency:
+  group: psych-html5-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
