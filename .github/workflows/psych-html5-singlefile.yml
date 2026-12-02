@@ -48,6 +48,38 @@ jobs:
           test -f export/release/html5/bin/index.html
           find export/release/html5/bin -maxdepth 2 -type f | sort | head -200
           du -sh export/release/html5/bin
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("export/release/html5/bin")
+          index = root / "index.html"
+          print("=== INDEX HTML ===")
+          print(index.read_text(errors="replace")[:9000])
+          manifests = list((root / "assets" / "manifest").glob("*.json"))
+          print("=== MANIFESTS ===")
+          for manifest_path in manifests:
+              raw = manifest_path.read_text(errors="replace")
+              print(f"MANIFEST {manifest_path.relative_to(root)} bytes={len(raw)}")
+              try:
+                  obj = json.loads(raw)
+                  print("ROOT TYPE", type(obj).__name__)
+                  if isinstance(obj, dict):
+                      print("ROOT KEYS", list(obj.keys())[:40])
+                      for key, value in obj.items():
+                          if isinstance(value, list):
+                              print("ARRAY", key, "count", len(value), "sample", value[:2])
+                          elif isinstance(value, dict):
+                              print("OBJECT", key, "keys", list(value.keys())[:20])
+                  else:
+                      print("SAMPLE", obj[:2] if isinstance(obj, list) else str(obj)[:2000])
+              except Exception as exc:
+                  print("MANIFEST JSON ERROR", exc, raw[:1500])
+          print("=== FILE INVENTORY ===")
+          files = [p for p in root.rglob("*") if p.is_file()]
+          print("FILES", len(files), "TOTAL_BYTES", sum(p.stat().st_size for p in files))
+          for p in sorted(files, key=lambda p: p.stat().st_size, reverse=True)[:25]:
+              print("LARGEST", p.relative_to(root), p.stat().st_size)
+          PY
 
       - name: Upload browser build for runtime testing
         uses: actions/upload-artifact@v4
