@@ -18,7 +18,8 @@ import backend.Achievements;
 import sys.*;
 import sys.io.*;
 #elseif js
-import js.html.*;
+import backend.WebFileSystem as FileSystem;
+import backend.WebFile as File;
 #end
 
 import backend.Paths;
